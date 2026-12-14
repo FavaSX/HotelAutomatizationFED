@@ -5,7 +5,7 @@ Views for the US Dollars (USD) and Chilean Pesos (CLP) Financial Reconciliation 
   - USD workflow: upload, preview, commit, discard, export, file detection (`usd.py`)
   - CLP workflow, same lifecycle (`clp.py`)
   - Pendientes inbox: review, resolve, reopen and export exceptions (`exceptions.py`)
-  - System tools: tolerance settings and test database cleanup (`admin_tools.py`)
+  - System tools: tolerance settings (`admin_tools.py`)
   - Superuser user lifecycle management (`users.py`)
 """
 
@@ -41,7 +41,7 @@ from .exceptions import (
     exception_resolve_view,
     exception_reopen_view,
 )
-from .admin_tools import clear_test_database_view, settings_view
+from .admin_tools import settings_view
 from .users import (
     user_edit_view,
     user_restore_view,
@@ -87,7 +87,6 @@ __all__ = [
     "usd_preview_correction_view",
     "exception_suggestion_reject_view",
     "exception_suggestion_undo_reject_view",
-    "clear_test_database_view",
     "settings_view",
     "closings_list_view",
     "closing_detail_view",

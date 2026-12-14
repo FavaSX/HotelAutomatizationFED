@@ -2354,7 +2354,7 @@ class UserManagementTests(TestCase):
             f"{reverse('login')}?next={reverse('users_manage')}",
         )
 
-        # Standard user has access to general app + Configuración (incl. Nothing),
+        # Standard user has access to general app + Configuración,
         # and only Gestión de Usuarios is restricted to superadmin
         self.client.force_login(self.standard)
         dash = self.client.get(reverse("dashboard"))
@@ -2367,8 +2367,13 @@ class UserManagementTests(TestCase):
 
         settings_page = self.client.get(reverse("settings"))
         self.assertEqual(settings_page.status_code, 200)
-        self.assertContains(settings_page, "Nothing")
-        self.assertContains(settings_page, reverse("clear_test_db"))
+        self.assertNotContains(settings_page, "Nothing")
+        self.assertNotContains(settings_page, "nothingActionModal")
+        self.assertNotContains(settings_page, "clear-test-db")
+        self.assertEqual(
+            self.client.post("/reconciliation/clear-test-db/", {"confirm_key": "borrarbd"}).status_code,
+            404,
+        )
 
         upload_clp = self.client.get(reverse("clp_upload"))
         self.assertNotContains(upload_clp, "Vaciar BD Pruebas")
@@ -2376,11 +2381,6 @@ class UserManagementTests(TestCase):
         upload_usd = self.client.get(reverse("usd_upload"))
         self.assertNotContains(upload_usd, "Vaciar BD Pruebas")
         self.assertNotContains(upload_usd, "clearTestDbModal")
-
-        self.assertRedirects(
-            self.client.post(reverse("clear_test_db"), {"confirm_key": "borrarbd"}),
-            reverse("settings"),
-        )
 
         self.assertRedirects(self.client.get(reverse("users_manage")), reverse("dashboard"))
         self.assertRedirects(
@@ -3123,95 +3123,6 @@ class ErpCoverageAndDbCrossMatchTests(TestCase):
             [m["source_key"] for m in bundle["all_movements"]],
             [m["source_key"] for m in all_movs],
         )
-
-    def test_clear_test_db_clears_over_sqlite_variable_limit_and_soft_deleted_rows(self):
-        from datetime import date
-        from .models import (
-            AuditResolutionLog,
-            BankDepositValidation,
-            BankStatementMovement,
-            CrossMatchResult,
-            ErpTransactionChange,
-            ReconciliationSummary,
-            SystemConfiguration,
-            TransbankTransaction,
-        )
-
-        SystemConfiguration.get_solo()
-        proc = commit_clp_preview_to_database(self.user, calculate_clp_preview(**build_clp_files()))
-        card = CardType.objects.first()
-
-        # Include a soft-deleted row and >32,766 active rows to exceed SQLite's bind-variable limit
-        soft_deleted = ErpTransaction.objects.create(
-            process=proc,
-            card_type=card,
-            document_number="SOFT-1",
-            account_code="SOFT-1",
-            transaction_date=date(2026, 9, 5),
-            amount=Decimal("1000.00"),
-            source_currency="CLP",
-            is_deleted=True,
-            source_key="soft-deleted-clear-test",
-        )
-        ErpTransactionChange.objects.create(
-            erp_transaction=soft_deleted,
-            field_name=ErpTransactionChange.FIELD_DELETED,
-            old_value="activo",
-            new_value="eliminado",
-            user=self.user,
-            source=ErpTransactionChange.SOURCE_MANUAL,
-        )
-        bulk_rows = [
-            ErpTransaction(
-                process=proc,
-                card_type=card,
-                document_number=f"BULK-{i}",
-                account_code=f"BULK-{i}",
-                transaction_date=date(2026, 9, 5),
-                amount=Decimal("1000.00"),
-                source_currency="CLP",
-                source_key=f"bulk-clear-{i}",
-            )
-            for i in range(35000)
-        ]
-        ErpTransaction.objects.bulk_create(bulk_rows, batch_size=1000)
-        before_count = ErpTransaction.all_objects.count()
-        self.assertGreater(before_count, 35000)
-
-        # Unauthenticated client cannot clear even with the confirmation key
-        anon_client = self.client_class()
-        anon_resp = anon_client.post(reverse("clear_test_db"), {"confirm_key": "borrarbd"})
-        self.assertRedirects(anon_resp, f"{reverse('login')}?next={reverse('clear_test_db')}")
-        self.assertEqual(ErpTransaction.all_objects.count(), before_count)
-
-        # Wrong or missing confirmation key leaves the database untouched
-        bad_resp = self.client.post(reverse("clear_test_db"), {"confirm_key": "clave_mala"})
-        self.assertRedirects(bad_resp, reverse("settings"))
-        self.assertEqual(ReconciliationProcess.objects.count(), 1)
-        self.assertEqual(ErpTransaction.all_objects.count(), before_count)
-
-        # Valid confirmation key wipes everything cleanly
-        resp = self.client.post(reverse("clear_test_db"), {"confirm_key": "borrarbd"})
-        self.assertRedirects(resp, reverse("settings"))
-
-        for model_cls in (
-            ReconciliationProcess,
-            AuditResolutionLog,
-            ErpTransactionChange,
-            CrossMatchResult,
-            BankDepositValidation,
-            ReconciliationSummary,
-            TransbankTransaction,
-            BankStatementMovement,
-        ):
-            self.assertEqual(model_cls.objects.count(), 0)
-        self.assertEqual(ErpTransaction.all_objects.count(), 0)
-
-        # Catalogs, configuration, and users remain intact
-        self.assertTrue(CardType.objects.exists())
-        self.assertTrue(ReconciliationStatus.objects.exists())
-        self.assertTrue(SystemConfiguration.objects.exists())
-        self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
 
     def test_db_lookup_and_suggestions_reject_distant_months_even_on_code_or_amount_overlap(self):
         from datetime import date

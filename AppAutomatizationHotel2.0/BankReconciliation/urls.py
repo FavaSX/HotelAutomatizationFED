@@ -35,7 +35,6 @@ urlpatterns = [
     path('excepciones/<int:match_id>/sugerencia/deshacer-rechazo/', views.exception_suggestion_undo_reject_view, name='exception_suggestion_undo_reject'),
     path('excepciones/<int:match_id>/erp/<int:row_id>/eliminar/', views.exception_erp_delete_view, name='exception_erp_delete'),
     path('settings/', views.settings_view, name='settings'),
-    path('reconciliation/clear-test-db/', views.clear_test_database_view, name='clear_test_db'),
     path('tablas/', views.closings_list_view, name='closings_list'),
     path('tablas/erp/', views.consolidated_erp_view, name='consolidated_erp'),
     path('tablas/transbank/', views.consolidated_transbank_view, name='consolidated_transbank'),

@@ -2007,8 +2007,7 @@ form.card-executive .col-md { min-width: 220px; }
   * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 }
 
-/* Carga de archivos: cabeceras de las tablas de alineación, barra de confirmación y pies de ventana.
+/* Carga de archivos: cabeceras de las tablas de alineación y barra de confirmación.
    Theme tokens instead of bg-white (which stayed white in dark mode). */
 .upload-card-head { background: var(--surface-2); border-bottom: 1px solid var(--border); color: var(--text); }
 .upload-confirm-bar { background: var(--surface-2); border: 1px solid var(--border); border-radius: 1rem; }
-.upload-modal-foot { background: var(--surface-2); }
